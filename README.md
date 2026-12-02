@@ -1,161 +1,112 @@
 # DevSecOps POC – Trivy Integration
 
-## 1. Project Overview
+## Project Overview
+This project demonstrates integrating **Trivy** into a Java Maven application build pipeline using **GitHub Actions**.
 
-This project demonstrates how to integrate **Trivy vulnerability scanning into a Java application's CI/CD pipeline using GitHub Actions**.
+The objective is to identify vulnerabilities in Java dependencies and Docker images and prevent insecure builds from passing the security gate.
 
-The objective is to identify vulnerabilities in Java dependencies and container images, generate vulnerability reports, and prevent builds from passing when HIGH or CRITICAL vulnerabilities are detected.
-
-## 2. Technologies Used
-
+## Technology Stack
 - Java 17
 - Maven
 - Docker
 - Trivy
 - GitHub Actions
-- Ubuntu (GitHub-hosted runner)
-- jq (JSON report processing)
+- Git and GitHub
 
-## 3. Project Structure
+## Project Structure
 
 ```text
 devsecops-poc/
+├── src/
+│   └── main/java/
+│       └── App.java
 ├── .github/
 │   └── workflows/
 │       └── trivy-scan.yml
-├── src/
-│   └── main/
-│       └── java/
-│           └── App.java
 ├── Dockerfile
 ├── pom.xml
-├── .gitignore
 └── README.md
 ```
 
-## 4. Implementation
+## What Has Been Implemented
 
-### Step 1: Build the Java Application
+1. Created a Java Maven application.
+2. Added Log4j dependencies for vulnerability testing.
+3. Built the application using Maven.
+4. Created a Docker image for the Java application.
+5. Installed Trivy and performed local Docker image vulnerability scans.
+6. Generated JSON vulnerability reports using Trivy.
+7. Integrated Trivy into GitHub Actions.
+8. Configured a security gate to fail the pipeline when HIGH or CRITICAL vulnerabilities are detected.
+9. Configured GitHub Actions to upload the Trivy JSON report as an artifact.
 
-Build the application and copy its dependencies:
+## Local Build and Scan
+
+Build the Java application:
 
 ```bash
 mvn clean package dependency:copy-dependencies
 ```
 
-### Step 2: Build the Docker Image
+Build the Docker image:
 
 ```bash
 docker build -t devsecops-poc:v1 .
 ```
 
-### Step 3: Scan the Docker Image Locally
-
-Run a Trivy vulnerability scan:
+Scan the Docker image:
 
 ```bash
 sudo trivy image --scanners vuln --severity HIGH,CRITICAL devsecops-poc:v1
 ```
 
-To enforce a security gate locally:
+Generate a JSON report:
 
 ```bash
-sudo trivy image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 devsecops-poc:v1
+sudo trivy image --scanners vuln --severity HIGH,CRITICAL \
+  --format json --output trivy-report.json devsecops-poc:v1
 ```
 
-Trivy returns a non-zero exit code when the scan finds vulnerabilities matching the configured severity levels.
+## GitHub Actions Pipeline
 
-### Step 4: Demonstrate Vulnerability Detection and Remediation
+The workflow is located at:
 
-The POC uses Apache Log4j to demonstrate vulnerability detection.
+`.github/workflows/trivy-scan.yml`
 
-**Vulnerable version:**
-- Log4j 2.14.1
-- Trivy detects known HIGH and CRITICAL vulnerabilities, including Log4Shell-related CVEs.
-
-**Patched version:**
-- Log4j 2.26.1
-- Rebuild and rescan the Docker image to verify the remediation.
-
-The objective is to demonstrate how dependency updates can reduce known security risks.
-
-## 5. GitHub Actions Integration
-
-The GitHub Actions workflow is located at:
-
-```text
-.github/workflows/trivy-scan.yml
-```
-
-The workflow runs on:
-- Push to the `main` branch
-- Pull requests targeting `main`
-- Manual execution using `workflow_dispatch`
-
-### Pipeline activities
+The pipeline performs the following steps:
 
 1. Checkout source code.
 2. Set up Java 17.
-3. Build the Java application using Maven.
+3. Build the Java application.
 4. Build the Docker image.
 5. Scan the image using Trivy.
-6. Generate a full JSON vulnerability report.
-7. Create a simplified JSON report containing vulnerability details.
-8. Upload both reports as GitHub Actions artifacts.
-9. Execute the Trivy security gate.
+6. Generate a JSON vulnerability report.
+7. Upload the report as a GitHub Actions artifact.
+8. Apply the security gate for HIGH and CRITICAL vulnerabilities.
 
-### Security Gate
-
-The pipeline is configured to fail when HIGH or CRITICAL vulnerabilities are detected.
-
-This helps prevent vulnerable builds from passing the configured CI security check.
-
-## 6. Trivy Vulnerability Reports
-
-The workflow generates two reports:
-
-| Report | Purpose |
-|---|---|
-| `trivy-report.json` | Full Trivy scan output, including metadata |
-| `trivy-vulnerabilities.json` | Simplified vulnerability details |
-
-The simplified report includes:
-
-- Target
-- Package name
-- Installed version
-- Fixed version
-- Vulnerability ID
-- Severity
-- Title
-- Description
-
-### Downloading Reports
+## Viewing the Trivy Report
 
 1. Open the GitHub repository.
-2. Select the **Actions** tab.
-3. Open the relevant workflow execution.
-4. Find the **Artifacts** section.
-5. Download `trivy-vulnerability-reports`.
+2. Navigate to the **Actions** tab.
+3. Open the latest workflow run.
+4. Download `trivy-vulnerability-report` from the Artifacts section.
+5. Extract the ZIP file and open `trivy-report.json`.
 
-The downloaded archive contains both JSON reports.
+## Expected Security Behaviour
 
-## 7. Expected Results
-
-| Scenario | Expected result |
+| Scan result | Expected behaviour |
 |---|---|
-| Log4j 2.14.1 with detected HIGH/CRITICAL vulnerabilities | Security gate fails |
-| Log4j 2.26.1 with no matching HIGH/CRITICAL findings | Security gate passes |
+| No matching HIGH/CRITICAL vulnerabilities | Security gate passes |
+| HIGH/CRITICAL vulnerabilities detected | Security gate fails |
+| Scan error | Pipeline may fail |
 
-A successful scan means no vulnerabilities matching the configured severity and scanner settings were reported. It does not guarantee that the application is completely vulnerability-free.
+## Enhancements
 
-## 8. Outcome
+- Integrate Snyk for Java dependency auditing.
+- Add dependency vulnerability scanning to the Maven build.
+- Generate user-friendly HTML security reports.
+- Demonstrate vulnerability remediation.
+- Extend the pipeline with deployment-stage security controls.
 
-This POC demonstrates:
-
-- Container image vulnerability scanning using Trivy.
-- Detection of vulnerable Java dependencies within a container image.
-- Vulnerability remediation through dependency upgrades.
-- Automated security scanning using GitHub Actions.
-- Security gate enforcement based on vulnerability severity.
-- Generation and publication of full and simplified JSON reports.
+---
+**Status:** Work in Progress  
